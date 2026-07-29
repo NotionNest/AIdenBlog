@@ -33,12 +33,13 @@ AIdenBlog 基础架构已经具备进入详细开发的必要契约。开发可�
 
 ### 4.1 工程基础
 
-状态：**已完成（2026-07-29）**
+状态：**工程实现已完成；GitHub 分支保护待账户安全确认（2026-07-29）**
 
 - 初始化 pnpm workspace、Node 版本约束和 frozen lockfile。
 - 创建 `apps/site`、`apps/sync-worker`、三个共享 package、infra 和 tests 目录。
 - 建立 Astro Check、TypeScript、ESLint、Prettier、Vitest 和 Playwright。
-- 建立 GitHub 分支保护、基础 CI 和 Secret 扫描。
+- 建立基础 CI 和 Secret 扫描；主分支保护规则已填写，待仓库所有者通过 GitHub
+  sudo mode 完成保存。
 
 完成门槛：空内容仓库能够通过 `pnpm check`、`pnpm test` 和一次 Astro Production Build。
 
