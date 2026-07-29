@@ -47,7 +47,8 @@ AIdenBlog 基础架构已经具备进入详细开发的必要契约。开发可�
 - 公开仓库为 [NotionNest/AIdenBlog](https://github.com/NotionNest/AIdenBlog)，默认分支 `main`；
 - `packageManager` 锁定 pnpm `11.17.0`，Node 约束为 24 LTS，`pnpm-lock.yaml` 已冻结；
 - Astro 7 静态构建、TypeScript strict、ESLint、Prettier、Vitest 与 Playwright Chromium 均有可执行命令；
-- GitHub CI 和 Gitleaks Secret Scan 使用完整 Commit SHA 固定第三方 Action；
+- GitHub CI 和 Gitleaks Secret Scan 使用完整 Commit SHA 固定第三方 Action；Secret Scan
+  同时支持 PR、`main` push、手动全历史扫描和每周全历史扫描；
 - 根目录 `pnpm install --frozen-lockfile`、`pnpm check`、`pnpm test`、`pnpm build` 与 `pnpm test:e2e` 已在本地验证；
 - 首批三篇 Notion 内容已经写入 Git，迁移证据与 Legacy Schema 缺口单独记录。
 
