@@ -1,0 +1,16 @@
+{
+  "name": "@aidenblog/sync-worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@aidenblog/content-contract": "workspace:*",
+    "@aidenblog/notion-sync": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3"
+  }
+}

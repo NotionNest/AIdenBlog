@@ -1,0 +1,37 @@
+{
+  "name": "aidenblog",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Aiden.dev personal website and technical blog",
+  "author": "aiden young <aiden.msghub@gmail.com>",
+  "license": "UNLICENSED",
+  "packageManager": "pnpm@11.17.0",
+  "engines": {
+    "node": ">=24 <25",
+    "pnpm": ">=11 <12"
+  },
+  "scripts": {
+    "dev": "cross-env PRIMARY_SITE_URL=https://codespud.net pnpm --filter @aidenblog/site dev",
+    "build": "cross-env PRIMARY_SITE_URL=https://codespud.net turbo run build --filter=@aidenblog/site",
+    "check": "cross-env PRIMARY_SITE_URL=https://codespud.net turbo run check && eslint . && prettier --check .",
+    "test": "vitest run",
+    "test:e2e": "cross-env PRIMARY_SITE_URL=https://codespud.net playwright test",
+    "content:validate": "vitest run packages/content-contract",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.62.0",
+    "@types/node": "26.1.2",
+    "cross-env": "10.1.0",
+    "eslint": "10.8.0",
+    "eslint-config-prettier": "10.1.8",
+    "globals": "17.8.0",
+    "prettier": "3.9.6",
+    "prettier-plugin-astro": "0.14.1",
+    "turbo": "2.10.7",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.65.0",
+    "vitest": "4.1.10"
+  }
+}

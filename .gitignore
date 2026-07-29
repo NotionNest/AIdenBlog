@@ -1,0 +1,49 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Astro and production output
+.astro/
+dist/
+public/pagefind/
+
+# Test and quality output
+coverage/
+playwright-report/
+test-results/
+
+# Local caches and temporary files
+.cache/
+.turbo/
+.tmp/
+tmp/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Environment and secrets
+.env
+.env.*
+!.env*.example
+.dev.vars
+.dev.vars.*
+!.dev.vars*.example
+*.key
+*.pem
+
+# Cloudflare local state
+.wrangler/
+
+# Local deployment artifacts
+artifacts/
+release/
+*.tar.gz
+
+# Editors and operating systems
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
