@@ -185,5 +185,10 @@ SHA-256、Vitest、Node.js 24。
 - [x] 连续运行两次 `pnpm content:validate`，证明相同输入幂等且工作树不变化。
 - [x] 运行 `git diff --check` 并审计相对 `main` 的完整 Diff。
 - [x] 使用中文标题和中文正文提交文档与验收证据。
-- [ ] 推送分支、创建受保护 PR，等待 CI 与 Gitleaks，通过后合并。
-- [ ] 同步本地 `main`，对合并 Commit 再次执行完成审计。
+- [x] 推送分支、创建受保护 PR，等待 CI 与 Gitleaks，通过后合并。
+- [x] 同步本地 `main`，对合并 Commit 再次执行完成审计。
+
+最终证据：受保护的 [PR #4](https://github.com/NotionNest/AIdenBlog/pull/4)
+在 CI 与 Gitleaks 通过后合并为 `5a327eaded235791adcc749b0e315b500da798b4`；
+本地 `main` 随后完成 frozen install、177 项测试、检查、构建和连续两次内容校验，
+工作树与 Diff Hash 保持不变。
