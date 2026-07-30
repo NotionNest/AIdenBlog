@@ -27,7 +27,7 @@ Legacy 数据源的属性尚未达到[内容模型](content-model.md)要求：`T
 - “浏览器插件开发”的正文位于子页面“chrome.runtime.onMessage.addListener 方法”，迁移时展开到同一 Markdown 文件。
 - “Turboreop 快速指南1”包含“详解turbo.json”“配置依赖关系”和“机制和用法”三层内容，迁移时按父子顺序展开。
 - Notion `<empty-block/>` 不产生语义内容，规范化时移除。
-- Notion 表格转换为 GFM 表格或语义等价 HTML 表格。
+- Notion 表格转换为不带列对齐语义的 GFM 表格；不得输出原始 HTML 表格。
 - Notion 页面引用在目标内容已递归展开时转换为同文档章节；不属于三篇范围的引用保留为明确的 Notion 来源链接。
 
 ## 4. Legacy 字段决策

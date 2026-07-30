@@ -56,11 +56,32 @@ AIdenBlog 基础架构已经具备进入详细开发的必要契约。开发可�
 
 ### 4.2 内容契约
 
+状态：**已完成（2026-07-30）**
+
 - 实现共享 Zod Schema、Notion 枚举映射、Markdown 规范化和稳定 Hash。
 - 实现媒体路径、Slug、Aliases、标签和时间规则。
 - 建立每种受支持 Enhanced Markdown 结构的双向 fixture。
 
 完成门槛：内容模型中的合法与非法组合都有测试，双向 fixture 达到语义等价。
+
+完成证据：
+
+- `packages/content-contract` 已实现严格 frontmatter Schema、Notion 双向枚举、
+  Markdown AST 白名单、固定序列化、文章文档、SHA-256 内容 Hash、集合冲突诊断
+  与显式错误模型；
+- 五组成对 Fixture 覆盖全部已登记结构，并验证 Notion → Git → Notion 与
+  Git → Notion → Git 的规范化语义等价；
+- 原始 HTML、全部 MDX 执行结构、h5/h6、无语言代码块、危险链接、未知 Notion
+  标签/属性和缺失媒体映射均有失败测试；
+- `pnpm content:validate` 已替换原测试别名，校验三篇真实文章的 Schema、语法、
+  Slug/Alias、Notion ID、Git Path、站内链接和媒体，并已接入 `pnpm check`；
+- `pnpm content:publish -- <path>` 已实现幂等 `review → published`、首次 UTC
+  发布时间和受限内容路径内的原子写入；
+- 内容契约覆盖合法/非法元数据组合、双向 Fixture、重复规范化、层级、Table 富文本、
+  路径安全、媒体上限、发布转换和仓库集合校验；最终测试数量以本阶段验收命令输出为准，
+  不在基线文档中维护易失真的计数。
+- 类型检查、Astro Check、ESLint、Prettier、真实内容校验、生产构建和 Playwright
+  Smoke Test 均纳入本阶段最终验收。
 
 ### 4.3 静态网站
 

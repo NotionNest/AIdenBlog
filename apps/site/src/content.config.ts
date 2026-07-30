@@ -4,7 +4,7 @@ import { glob } from "astro/loaders";
 
 const blog = defineCollection({
   loader: glob({
-    pattern: "**/*.{md,mdx}",
+    pattern: "**/*.md",
     base: "./src/content/blog",
   }),
   schema: articleSchema,

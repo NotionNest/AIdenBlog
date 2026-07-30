@@ -38,7 +38,7 @@ yarn-error.log*
 
 # Local deployment artifacts
 artifacts/
-release/
+/release/
 *.tar.gz
 
 # Editors and operating systems
