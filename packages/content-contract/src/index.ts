@@ -24,3 +24,6 @@ export {
   normalizeText,
   unicodeCodePointLength,
 } from "./metadata";
+export { normalizeProjectMarkdown, validateProjectMarkdown } from "./markdown/normalize";
+export { parseProjectMarkdown } from "./markdown/validate";
+export type { MarkdownValidationOptions, ParsedProjectMarkdown } from "./markdown/types";
