@@ -1,5 +1,9 @@
 export { articleSchema } from "./article-schema";
 export type { Article } from "./article-schema";
+export { parseArticleDocument, serializeArticleDocument } from "./article-document";
+export type { ArticleDocument } from "./article-document";
+export { validateArticleCollection } from "./collection";
+export type { ArticleCollectionEntry } from "./collection";
 export {
   ARTICLE_STATUSES,
   fromNotionStatus,
@@ -16,6 +20,7 @@ export {
 export type { ArticleStatus, SupportedLanguage, SyncMode, SyncStatus } from "./constants";
 export { ContentContractError } from "./errors";
 export type { ContentDiagnostic } from "./errors";
+export { hashArticleDocument } from "./content-hash";
 export {
   compareUnicodeCodePoints,
   isSafeArticleImagePath,
