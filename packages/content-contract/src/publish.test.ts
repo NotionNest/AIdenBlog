@@ -13,6 +13,7 @@ updatedAt: 2026-06-15T06:32:05.407Z
 tags: []
 status: review
 language: zh-CN
+notionId: 38065749-83de-8043-a9c7-c5592404b0f1
 syncMode: git
 aliases: []
 ---
@@ -36,6 +37,33 @@ describe("文章发布状态转换", () => {
     expect(publishArticleDocument(published, "2026-08-01T00:00:00Z")).toBe(published);
   });
 
+  it("review 已有首次发布时间时不得重写", () => {
+    const source = reviewSource.replace(
+      "createdAt: 2026-06-15T06:29:22.086Z",
+      "publishedAt: 2026-06-01T00:00:00.000Z\ncreatedAt: 2026-06-15T06:29:22.086Z",
+    );
+    const { article } = parseArticleDocument(
+      publishArticleDocument(source, "2026-07-30T00:00:00Z"),
+    );
+
+    expect(article.publishedAt).toBe("2026-06-01T00:00:00.000Z");
+    expect(article.updatedAt).toBe("2026-07-30T00:00:00.000Z");
+  });
+
+  it("未创建 Notion 页面的 Git 新文章发布时不伪造同步时间", () => {
+    const source = reviewSource
+      .replace("createdAt: 2026-06-15T06:29:22.086Z\n", "")
+      .replace("updatedAt: 2026-06-15T06:32:05.407Z\n", "")
+      .replace("notionId: 38065749-83de-8043-a9c7-c5592404b0f1\n", "");
+    const { article } = parseArticleDocument(
+      publishArticleDocument(source, "2026-07-30T00:00:00Z"),
+    );
+
+    expect(article.publishedAt).toBe("2026-07-30T00:00:00.000Z");
+    expect(article.createdAt).toBeUndefined();
+    expect(article.updatedAt).toBeUndefined();
+  });
+
   it.each(["idea", "drafting", "archived"])("拒绝从 %s 状态直接发布", (status) => {
     let source = reviewSource.replace("status: review", `status: ${status}`);
     source =
@@ -48,7 +76,7 @@ describe("文章发布状态转换", () => {
     );
   });
 
-  it.each(["现在", "2026-07-30", "2026-07-30T00:00:00"])(
+  it.each(["现在", "2026-07-30", "2026-07-30T00:00:00", "2026-02-30T00:00:00Z"])(
     "拒绝无效或没有时区的 operation 时间：%s",
     (operationTime) => {
       expect(() => publishArticleDocument(reviewSource, operationTime)).toThrow(

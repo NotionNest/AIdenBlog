@@ -98,10 +98,30 @@ export const parseArticleDocument = (source: string, gitPath?: string): ArticleD
     );
   }
 
-  const body = normalizeProjectMarkdown(
-    bodySource,
-    result.data.slug === undefined ? {} : { slug: result.data.slug },
-  );
+  let body: string;
+  try {
+    body = normalizeProjectMarkdown(
+      bodySource,
+      result.data.slug === undefined ? {} : { slug: result.data.slug },
+    );
+  } catch (error) {
+    if (!(error instanceof ContentContractError)) {
+      throw error;
+    }
+    const bodyStart = source.length - bodySource.length;
+    const lineOffset = source.slice(0, bodyStart).split(/\r?\n/u).length - 1;
+    throw new ContentContractError(
+      error.code,
+      error.message.replace(/^[A-Z0-9_]+: /u, ""),
+      error.diagnostics.map((item) => ({
+        ...item,
+        ...(item.line === undefined ? {} : { line: item.line + lineOffset }),
+        ...(gitPath === undefined && item.source === undefined
+          ? {}
+          : { source: gitPath ?? item.source }),
+      })),
+    );
+  }
   return {
     article: result.data,
     body,

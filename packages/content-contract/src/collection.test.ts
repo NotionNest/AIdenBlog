@@ -55,7 +55,7 @@ describe("文章集合校验", () => {
       },
       {
         article: createArticle({
-          notionId: "2bd65749-83de-804b-b96e-dc44716d696d",
+          notionId: "38065749-83DE-8043-A9C7-C5592404B0F1",
           slug: "third",
           title: "第三篇",
         }),

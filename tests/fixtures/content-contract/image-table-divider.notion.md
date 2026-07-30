@@ -1,4 +1,4 @@
-![封面](https://assets.codespud.net/posts/example/cover.webp "图片说明")
+![封面](https://assets.codespud.net/posts/example/cover.webp)
 
 <table header-row="true">
 	<tr>

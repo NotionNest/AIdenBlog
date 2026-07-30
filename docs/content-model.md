@@ -26,7 +26,7 @@
 | `Created time`       | Created time | 自动       | Notion 页面创建时间                          |
 | `Content Updated At` | Date         | 自动       | 最近一次正文或公开元数据变化时间             |
 | `Cover`              | Files        | 否         | 封面                                         |
-| `Language`           | Select       | 是         | 例如 `zh-CN`、`en`                           |
+| `Language`           | Select       | 是         | 第一阶段固定为 `zh-CN`                       |
 | `Sync Mode`          | Select       | 是         | `Notion 单向`、`Git 单向`、`双向`            |
 | `Git Path`           | Rich text    | 同步后必填 | 对应 Markdown 路径                           |
 | `Sync Status`        | Status       | 自动       | `待同步`、`同步中`、`已同步`、`冲突`、`失败` |
@@ -88,13 +88,13 @@ aliases: []
 | `slug`        | 小写 ASCII kebab-case，匹配 `[a-z0-9]+(?:-[a-z0-9]+)*` | `drafting`、`review`、`published`、`archived` 必填 |
 | `description` | 去除首尾空白后的字符串，最多 200 个 Unicode 字符       | `review`、`published` 必填                         |
 | `publishedAt` | RFC 3339 时间                                          | `published` 必填；首次发布后不变                   |
-| `createdAt`   | RFC 3339 时间                                          | 首次成功同步后必填且不变                           |
-| `updatedAt`   | RFC 3339 时间                                          | 首次成功同步后必填，由同步器维护                   |
+| `createdAt`   | 有效日历日期且带时区的 RFC 3339 时间                   | 存在 `notionId` 时必填且不变；Git 新文章不得伪造   |
+| `updatedAt`   | 有效日历日期且带时区的 RFC 3339 时间                   | 存在 `notionId` 时必填，由同步器维护               |
 | `tags`        | 去重字符串数组，默认 `[]`，最多 20 项                  | 所有同步文章必填                                   |
 | `status`      | `idea`、`drafting`、`review`、`published`、`archived`  | 必填                                               |
-| `language`    | BCP 47 language tag，首批允许 `zh-CN`、`en`            | 除 Notion-only `idea` 外必填                       |
+| `language`    | BCP 47 language tag，第一阶段只允许 `zh-CN`            | 除 Notion-only `idea` 外必填                       |
 | `cover`       | `/images/posts/{slug}/...` 根相对路径                  | 可选                                               |
-| `notionId`    | Notion UUID                                            | Git 新文章创建 Notion 页面前可缺少，此后必填且只读 |
+| `notionId`    | 规范化为小写的 Notion UUID                             | Git 新文章创建 Notion 页面前可缺少，此后必填且只读 |
 | `syncMode`    | `notion`、`git`、`bidirectional`                       | 必填；已有 Notion 页面时是只读镜像                 |
 | `aliases`     | 与 Slug 同格式的去重数组，默认 `[]`                    | 必填                                               |
 
@@ -150,20 +150,54 @@ Notion Page Object 的 `last_edited_time` 只用于 Webhook 防抖、增量查�
 
 ## 7. 双向安全的正文语法
 
-以下结构必须支持双向转换：
+第一阶段的项目正文只允许 `.md`，并完整支持以下双向结构：
 
 - 一级至四级标题；
 - 段落；
 - 粗体、斜体、删除线、行内代码和链接；
 - 有序列表、无序列表和待办项；
-- 引用与 Callout；
+- 引用与 Callout；项目侧 Callout 固定写为 `:::callout{icon="💡"}`；
 - 带语言标识的代码块；
-- 图片及说明；
+- 图片；说明文字必须写在 `![说明](URL)` 的方括号中；
 - 表格；
 - LaTeX 数学公式；
 - 分割线。
 
-MDX 中包含可执行 JSX 或任意组件时，默认只允许 Git 维护，不自动写回 Notion，除非为对应组件定义了明确的可逆转换规则。
+Notion Enhanced Markdown 与项目 Markdown 的特殊映射固定如下：
+
+- `<callout icon="...">` 映射为 `:::callout{icon="..."}`，正文去除 Notion
+  要求的一级 Tab 缩进；`color` 或其他未登记属性失败。
+- Notion XML `<table header-row="true">` 映射为无列对齐语义的 GFM Table；
+  `<tr>` 必须使用一级 Tab、`<td>` 必须使用二级 Tab。单元格只允许单行文本、
+  粗体、斜体、删除线、行内代码、链接和行内公式；首尾空白、`<br>`、图片、
+  Block 节点、GFM `:---`/`---:` 对齐、行列数不一致、未登记行/单元格或
+  不支持的属性均失败。
+- `<br>` 映射为 Markdown hard break。
+- Notion `<https://...>` / `<mailto:...>` 自动链接规范化为显式 Markdown 链接。
+- 反斜杠转义的普通 Notion 尖括号文本保持为文本。转义自动链接会被 Astro
+  重新识别为链接，无法跨三个处理器保持语义，因此明确失败；作者必须改写为
+  普通文字或显式 Markdown 链接。
+- `<empty-block/>` 是唯一允许确定性移除的空结构。
+- Notion 图片 URL 必须通过媒体映射器转换为 `/images/posts/{slug}/...`；
+  Git 图片也必须存在对应的永久 Notion HTTPS URL。任一方向缺少映射都失败，
+  不保留 Notion 临时 URL。
+- Notion 的图片说明使用方括号 Caption；链接和图片的 Markdown `title`
+  字段没有可逆的平台字段，必须失败。
+
+Notion 子 Block 层级统一使用 Tab，不接受空格模拟层级。第一阶段的父子矩阵固定为：
+
+- List Item 由一个富文本段落和可选的嵌套 List 组成；每层嵌套增加一个 Tab。
+- List Item 不允许额外段落、Quote、代码块、公式块、图片、Table 或 Callout 子 Block。
+- Quote 只允许一个富文本段落，不允许任何 child Block；soft break 规范化为空格，
+  显式 hard break 输出 `<br>`，连续 `>` 表示多个独立 Quote Block。
+- Callout 不允许嵌套 Callout；List、Quote 或 Callout 内的其他未登记组合均失败。
+
+这些限制必须在内容校验或 Notion 输入预检阶段失败，不能先移除 Tab 再扁平化层级，
+也不能推迟到同步写入时处理。
+
+第一阶段禁止 `.mdx`、MDX import/export、JSX、表达式和原始 HTML。以后只有在
+内容契约中登记明确的可逆转换规则、补齐双向 Fixture 并更新本文档后，才能开放
+具体 MDX 结构。
 
 遇到不支持或不可逆结构时：
 
@@ -176,7 +210,10 @@ MDX 中包含可执行 JSX 或任意组件时，默认只允许 Git 维护，不
 
 计算内容 Hash 前需要规范化：
 
-- frontmatter 字段使用固定顺序；
+- frontmatter 字段使用
+  `title`、`slug`、`description`、`publishedAt`、`createdAt`、`updatedAt`、
+  `tags`、`status`、`language`、`cover`、`notionId`、`syncMode`、`aliases`
+  的固定顺序；未定义的可选字段省略；
 - 日期转成带时区的 ISO 8601；
 - 标签排序后参与 Hash；
 - 统一换行符与文件末尾换行；
@@ -188,6 +225,10 @@ MDX 中包含可执行 JSX 或任意组件时，默认只允许 Git 维护，不
 同步 Hash 用于判断内容语义是否改变，不能只比较文件修改时间或 Notion `last_edited_time`。
 
 标签在计算 Hash 前执行 Unicode NFC、首尾空白清理和重复项消除，再按 Unicode code point 排序。标签 URL 使用规范化标签名的百分号编码；标签重命名属于显式内容迁移。
+
+Hash 输入编码固定为 UTF-8：把参与字段按固定键顺序与规范化正文组成 JSON，
+计算 SHA-256，并输出小写十六进制的 `sha256:{64 hex}`。JSON 中不得加入
+`gitPath`、同步运行字段或部署身份。
 
 ## 9. Slug 迁移
 
@@ -217,9 +258,13 @@ MDX 中包含可执行 JSX 或任意组件时，默认只允许 Git 维护，不
 内容文件不得绑定到某一个部署域名：
 
 - 站内文章链接使用以 `/` 开头的站内路径。
+- 文章详情链接固定为 `/articles/{slug}/`，必须使用现存 Slug 或 Alias，并遵守
+  全站 `trailingSlash: "always"`。
 - 随站点发布的图片使用 `/images/posts/{slug}/...`。
 - `cover` 使用站内相对路径，不写国内域名或 Cloudflare 域名。
 - Markdown 正文不得硬编码任一镜像域名的静态资源 URL。
+- Markdown 正文中的 `codespud.net` 与 `potatodev.me` 绝对链接均失败；
+  站内文章和资源必须使用根相对路径。
 - 外部站点链接保留完整绝对 URL。
 
 canonical、Sitemap、RSS、Open Graph URL 与 JSON-LD 的绝对地址由站点级主域名配置生成，不作为文章 frontmatter 的双向同步字段。

@@ -5,6 +5,21 @@ import { parseProjectMarkdown, validateProjectMarkdown } from "./validate";
 
 export { validateProjectMarkdown };
 
+interface MutableMarkdownNode {
+  readonly children?: MutableMarkdownNode[];
+  readonly type: string;
+  value?: string;
+}
+
+const normalizeSoftLineEndings = (node: MutableMarkdownNode): void => {
+  if (node.type === "text" && node.value) {
+    node.value = node.value.replace(/\r?\n/gu, " ");
+  }
+  for (const child of node.children ?? []) {
+    normalizeSoftLineEndings(child);
+  }
+};
+
 export const normalizeProjectMarkdown = (
   markdown: string,
   options: MarkdownValidationOptions = {},
@@ -18,5 +33,6 @@ export const normalizeProjectMarkdown = (
     );
   }
 
+  normalizeSoftLineEndings(tree as unknown as MutableMarkdownNode);
   return createMarkdownProcessor().stringify(tree);
 };

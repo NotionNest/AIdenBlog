@@ -1,4 +1,4 @@
-![封面](/images/posts/example/cover.webp "图片说明")
+![封面](/images/posts/example/cover.webp)
 
 | 名称 | 值  |
 | ---- | --- |

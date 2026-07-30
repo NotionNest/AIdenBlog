@@ -12,7 +12,7 @@
   },
   "scripts": {
     "dev": "cross-env PRIMARY_SITE_URL=https://codespud.net pnpm --filter @aidenblog/site dev",
-    "build": "cross-env PRIMARY_SITE_URL=https://codespud.net turbo run build --filter=@aidenblog/site",
+    "build": "pnpm content:validate && cross-env PRIMARY_SITE_URL=https://codespud.net turbo run build --filter=@aidenblog/site",
     "check": "cross-env PRIMARY_SITE_URL=https://codespud.net turbo run check && pnpm content:validate && eslint . && prettier --check .",
     "test": "vitest run",
     "test:e2e": "cross-env PRIMARY_SITE_URL=https://codespud.net playwright test",

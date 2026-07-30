@@ -61,6 +61,20 @@ describe("articleSchema", () => {
     expect(issues.some((issue) => issue.startsWith("createdAt:"))).toBe(true);
   });
 
+  it.each([
+    "2026-02-30T00:00:00Z",
+    "2026-13-01T00:00:00Z",
+    "2026-01-01T24:00:00Z",
+    "2026-01-01T00:60:00Z",
+  ])("拒绝不可能的 RFC3339 日历时间：%s", (createdAt) => {
+    const issues = parseIssues({
+      ...synchronizedDraft,
+      createdAt,
+    });
+
+    expect(issues.some((issue) => issue.startsWith("createdAt:"))).toBe(true);
+  });
+
   it("按 Unicode code point 计算标题上限", () => {
     expect(
       articleSchema.safeParse({
@@ -92,6 +106,35 @@ describe("articleSchema", () => {
         status: "idea",
       }).success,
     ).toBe(true);
+  });
+
+  it("允许尚未创建 Notion 页面的 Git 新文章缺少系统身份时间", () => {
+    const article: Record<string, unknown> = { ...synchronizedDraft };
+    delete article.notionId;
+    delete article.createdAt;
+    delete article.updatedAt;
+
+    expect(articleSchema.safeParse(article).success).toBe(true);
+  });
+
+  it("已有 Notion ID 时要求 createdAt 和 updatedAt", () => {
+    for (const field of ["createdAt", "updatedAt"] as const) {
+      const article: Record<string, unknown> = { ...synchronizedDraft };
+      delete article[field];
+
+      const issues = parseIssues(article);
+      expect(issues.some((issue) => issue.startsWith(`${field}:`))).toBe(true);
+    }
+  });
+
+  it("Notion 页面创建前不得手工写入系统身份时间", () => {
+    const issues = parseIssues({
+      ...synchronizedDraft,
+      notionId: undefined,
+    });
+
+    expect(issues.some((issue) => issue.startsWith("createdAt:"))).toBe(true);
+    expect(issues.some((issue) => issue.startsWith("updatedAt:"))).toBe(true);
   });
 
   it.each(["drafting", "review", "published", "archived"] as const)(
@@ -191,5 +234,14 @@ describe("articleSchema", () => {
       notionId: "not-a-uuid",
     });
     expect(notionIssues.some((issue) => issue.startsWith("notionId:"))).toBe(true);
+  });
+
+  it("Notion ID 统一规范化为小写 UUID", () => {
+    expect(
+      articleSchema.parse({
+        ...synchronizedDraft,
+        notionId: "2BD65749-83DE-804B-B96E-DC44716D696D",
+      }).notionId,
+    ).toBe("2bd65749-83de-804b-b96e-dc44716d696d");
   });
 });

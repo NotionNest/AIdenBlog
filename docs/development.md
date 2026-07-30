@@ -9,7 +9,7 @@
 | Workspace           | pnpm workspace                                     |
 | 网站                | Astro 7，静态输出                                  |
 | 语言                | TypeScript strict                                  |
-| 内容                | Astro Content Collections、Markdown、受控 MDX      |
+| 内容                | Astro Content Collections、Markdown；首批禁止 MDX  |
 | 样式                | Tailwind CSS 4、CSS 设计令牌、Tailwind Typography  |
 | Markdown            | Astro/remark/rehype、GFM、KaTeX、Shiki             |
 | 搜索                | Pagefind，在 Astro build 后对同一个 `dist/` 建索引 |
@@ -88,7 +88,7 @@ import { articleSchema } from "@aidenblog/content-contract";
 
 const blog = defineCollection({
   loader: glob({
-    pattern: "**/*.{md,mdx}",
+    pattern: "**/*.md",
     base: "./src/content/blog",
   }),
   schema: articleSchema,
@@ -97,24 +97,44 @@ const blog = defineCollection({
 export const collections = { blog };
 ```
 
-实际实现必须以当前 Astro 7 类型签名为准，并通过 `astro check`。MDX 只允许登记过双向转换规则的组件；任意 JSX、import、export 或表达式必须使同步安全校验失败。
+实际实现必须以当前 Astro 7 类型签名为准，并通过 `astro check`。第一阶段博客
+Collection 只扫描 `.md`；`.mdx`、任意 JSX、import、export、表达式和原始 HTML
+必须使内容校验失败。以后开放具体 MDX 结构前，必须先完成可逆转换规则和双向
+Fixture。
 
 ## 4. 命令契约
 
 根 `package.json` 必须提供：
 
-| 命令                             | 职责                                                                                   |
-| -------------------------------- | -------------------------------------------------------------------------------------- |
-| `pnpm dev`                       | 启动 Astro 本地开发服务器                                                              |
-| `pnpm check`                     | 顺序执行 Astro Check、TypeScript、ESLint、格式与内容校验                               |
-| `pnpm test`                      | 执行全部单元和集成测试                                                                 |
-| `pnpm test:e2e`                  | 执行 Playwright 端到端测试                                                             |
-| `pnpm content:validate`          | 校验 Schema、双向语法、链接、媒体和唯一性                                              |
-| `pnpm content:publish -- <path>` | 设置首次 `publishedAt` 并把文章推进到可发布校验                                        |
-| `pnpm sync:dry-run`              | 读取两端并输出计划，不产生任何写入                                                     |
-| `pnpm build`                     | 执行唯一一次 Astro build，并在同一个 `dist/` 生成 Pagefind、`_redirects` 和 `_headers` |
-| `pnpm release:prepare`           | 对已有 `dist/` 生成文件清单、发布身份和归档，不重新构建                                |
-| `pnpm release:verify`            | 校验归档、文件清单和发布身份                                                           |
+| 命令                             | 职责                                                                            |
+| -------------------------------- | ------------------------------------------------------------------------------- |
+| `pnpm dev`                       | 启动 Astro 本地开发服务器                                                       |
+| `pnpm check`                     | 顺序执行 Astro Check、TypeScript、ESLint、格式与内容校验                        |
+| `pnpm test`                      | 执行全部单元和集成测试                                                          |
+| `pnpm test:e2e`                  | 执行 Playwright 端到端测试                                                      |
+| `pnpm content:validate`          | 校验 Schema、双向语法、链接、媒体和唯一性                                       |
+| `pnpm content:publish -- <path>` | 设置首次 `publishedAt` 并把文章推进到可发布校验                                 |
+| `pnpm sync:dry-run`              | 读取两端并输出计划，不产生任何写入                                              |
+| `pnpm build`                     | 先执行内容校验，再执行唯一一次 Astro build，并在同一个 `dist/` 生成站点附属文件 |
+| `pnpm release:prepare`           | 对已有 `dist/` 生成文件清单、发布身份和归档，不重新构建                         |
+| `pnpm release:verify`            | 校验归档、文件清单和发布身份                                                    |
+
+`pnpm content:validate` 按 Git Path 确定性扫描
+`apps/site/src/content/blog/`，一次报告所有可发现的 frontmatter、Markdown、
+Slug/Alias、Notion ID、Git Path、站内文章链接和本地媒体错误。内容文件符号链接、
+`.mdx`、缺失媒体及非 `/articles/{slug}/` 规范文章链接都会失败。内容树、公开资源树
+与完整媒体祖先链中的任何符号链接或非普通文件都会失败；未引用媒体同样检查
+Cloudflare Pages 25 MiB 单文件上限。已发布文章不得链接到未发布目标，正文不得使用
+两个生产域名的绝对站内链接。该命令不写入文件，重复执行不得改变工作树。
+
+`pnpm content:publish -- <path>` 只接受内容目录内的普通 `.md` 文件：
+
+- `review` 使用同一个 UTC operation 时间写入首次 `publishedAt` 并转为
+  `published`；已有 `notionId` 的文章同时更新 `updatedAt`，尚未创建 Notion
+  页面的 Git 新文章不得伪造 `createdAt` 或 `updatedAt`；
+- 已具有 `publishedAt` 的 `published` 文件再次执行保持字节级幂等；
+- `idea`、`drafting`、`archived`、无时区时间、目录外路径和符号链接均失败；
+- 写入使用同目录临时文件和原子 rename，不允许产生部分文章。
 
 本地可按 pnpm 官方文档启用 Corepack；CI 不依赖 Runner 预装 Corepack 的版本。CI 使用固定到完整 Commit SHA 的 `pnpm/action-setup`，从根 `package.json#packageManager` 安装精确 pnpm 版本，然后执行：
 
@@ -202,13 +222,14 @@ Secret 的位置、权限和轮换规则见[安全模型](security.md)。仓库�
 - frontmatter Schema 的条件必填；
 - Notion 与 Git 枚举映射；
 - Markdown 规范化与稳定 Hash；
+- Markdown 重复规范化幂等、Notion 层级与 Table 单元格可逆边界；
 - 三方变化矩阵；
 - Slug、标签和路径规范；
 - 发布文件清单和 `contentHash`。
 
 ### 7.2 集成测试
 
-- Notion Enhanced Markdown fixture 双向语义等价；
+- Notion Enhanced Markdown fixture 双向语义等价，未知/不可逆结构失败关闭；
 - D1 operation 状态转换和租约竞争；
 - Queue 重复投递；
 - R2 内容寻址对象幂等；

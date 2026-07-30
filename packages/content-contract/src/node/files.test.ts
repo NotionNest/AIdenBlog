@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, truncate, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -12,8 +12,6 @@ const articleSource = (slug: string, body = "# 标题\n"): string => `---
 title: ${slug}
 slug: ${slug}
 description: ""
-createdAt: 2026-06-15T06:29:22.086Z
-updatedAt: 2026-06-15T06:32:05.407Z
 tags: []
 status: drafting
 language: zh-CN
@@ -46,7 +44,7 @@ describe("真实内容目录校验", () => {
       join(root, "apps/site/src/content/blog/first.md"),
       articleSource(
         "first",
-        "![封面](/images/posts/first/cover.webp)\n\n[第二篇](/articles/second)\n",
+        "![封面](/images/posts/first/cover.webp)\n\n[第二篇](/articles/second/)\n",
       ),
     );
     await writeFile(join(root, "apps/site/src/content/blog/second.md"), articleSource("second"));
@@ -60,7 +58,7 @@ describe("真实内容目录校验", () => {
       join(root, "apps/site/src/content/blog/first.md"),
       articleSource(
         "first",
-        "![缺失图片](/images/posts/first/missing.webp)\n\n[缺失文章](/articles/missing)\n",
+        "![缺失图片](/images/posts/first/missing.webp)\n\n[缺失文章](/articles/missing/)\n\n[非规范链接](/articles/first)\n",
       ),
     );
     await writeFile(
@@ -85,6 +83,7 @@ describe("真实内容目录校验", () => {
         "FRONTMATTER_SCHEMA_INVALID",
         "GIT_PATH_MISMATCH",
         "MISSING_MEDIA_FILE",
+        "NON_CANONICAL_ARTICLE_LINK",
         "UNSUPPORTED_CONTENT_EXTENSION",
       ]),
     );
@@ -116,5 +115,142 @@ describe("真实内容目录校验", () => {
 
     await expect(publishArticleFile(root, outside, "2026-07-30T00:00:00Z")).rejects.toThrow();
     await expect(readFile(outside, "utf8")).resolves.toBe(source);
+  });
+
+  it("拒绝通过内容根符号链接发布且不修改链接目标", async () => {
+    const root = await createRepository();
+    const contentDirectory = join(root, "apps/site/src/content/blog");
+    const outside = join(root, "linked-content");
+    const target = join(outside, "ready.md");
+    const source = articleSource("ready")
+      .replace('description: ""', "description: 已完成。")
+      .replace("status: drafting", "status: review");
+    await mkdir(outside);
+    await writeFile(target, source);
+    await rm(contentDirectory, { recursive: true });
+    await symlink(outside, contentDirectory);
+
+    await expect(publishArticleFile(root, target, "2026-07-30T00:00:00Z")).rejects.toThrow();
+    await expect(readFile(target, "utf8")).resolves.toBe(source);
+  });
+
+  it("拒绝通过内容祖先目录符号链接校验或发布", async () => {
+    const root = await createRepository();
+    const contentParent = join(root, "apps/site/src/content");
+    const outside = join(root, "linked-content-parent");
+    const target = join(outside, "blog/ready.md");
+    const source = articleSource("ready")
+      .replace('description: ""', "description: 已完成。")
+      .replace("status: drafting", "status: review");
+    await mkdir(join(outside, "blog"), { recursive: true });
+    await writeFile(target, source);
+    await rm(contentParent, { recursive: true });
+    await symlink(outside, contentParent);
+
+    await expect(validateContentRepository(root)).resolves.toEqual(
+      expect.arrayContaining([expect.objectContaining({ code: "CONTENT_SYMLINK_FORBIDDEN" })]),
+    );
+    await expect(publishArticleFile(root, target, "2026-07-30T00:00:00Z")).rejects.toThrow();
+    await expect(readFile(target, "utf8")).resolves.toBe(source);
+  });
+
+  it("内容树中的目录符号链接必须显式失败", async () => {
+    const root = await createRepository();
+    const outside = join(root, "linked-content");
+    await mkdir(outside);
+    await writeFile(join(outside, "linked.md"), articleSource("linked"));
+    await symlink(outside, join(root, "apps/site/src/content/blog/linked"));
+
+    const diagnostics = await validateContentRepository(root);
+
+    expect(diagnostics).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "CONTENT_SYMLINK_FORBIDDEN",
+          source: "apps/site/src/content/blog/linked",
+        }),
+      ]),
+    );
+  });
+
+  it("同时校验 cover 存在性并拒绝媒体路径链中的符号链接", async () => {
+    const root = await createRepository();
+    const outsideMedia = join(root, "outside-media");
+    await mkdir(outsideMedia);
+    await writeFile(join(outsideMedia, "cover.webp"), "image");
+    await symlink(outsideMedia, join(root, "apps/site/public/images/posts/first"));
+    await writeFile(
+      join(root, "apps/site/src/content/blog/first.md"),
+      articleSource("first", "![正文](/images/posts/first/cover.webp)\n"),
+    );
+    await writeFile(
+      join(root, "apps/site/src/content/blog/second.md"),
+      articleSource("second").replace(
+        "language: zh-CN",
+        "language: zh-CN\ncover: /images/posts/second/missing.webp",
+      ),
+    );
+
+    const codes = new Set((await validateContentRepository(root)).map(({ code }) => code));
+
+    expect(codes).toEqual(
+      new Set(["MEDIA_SYMLINK_FORBIDDEN", "MISSING_MEDIA_FILE", "UNSAFE_MEDIA_FILE"]),
+    );
+  });
+
+  it("未引用媒体也禁止符号链接和超过 25 MiB", async () => {
+    const root = await createRepository();
+    const outsideMedia = join(root, "unreferenced-media");
+    const mediaRoot = join(root, "apps/site/public/images/posts");
+    await mkdir(outsideMedia);
+    await symlink(outsideMedia, join(mediaRoot, "linked"));
+    const oversized = join(mediaRoot, "oversized.webp");
+    await writeFile(oversized, "");
+    await truncate(oversized, 25 * 1024 * 1024 + 1);
+
+    const codes = new Set((await validateContentRepository(root)).map(({ code }) => code));
+
+    expect(codes).toEqual(new Set(["MEDIA_FILE_TOO_LARGE", "MEDIA_SYMLINK_FORBIDDEN"]));
+  });
+
+  it("未引用媒体的祖先目录也不得是符号链接", async () => {
+    const root = await createRepository();
+    const imagesDirectory = join(root, "apps/site/public/images");
+    const outside = join(root, "linked-images");
+    await mkdir(join(outside, "posts"), { recursive: true });
+    await rm(imagesDirectory, { recursive: true });
+    await symlink(outside, imagesDirectory);
+
+    const diagnostics = await validateContentRepository(root);
+
+    expect(diagnostics).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "MEDIA_SYMLINK_FORBIDDEN",
+          source: "apps/site/public/images/posts",
+        }),
+      ]),
+    );
+  });
+
+  it("published 文章不得链接到未发布文章", async () => {
+    const root = await createRepository();
+    const published = articleSource("published", "[草稿](/articles/draft/)\n")
+      .replace('description: ""', "description: 已发布。")
+      .replace("tags: []", "publishedAt: 2026-07-30T00:00:00Z\ntags: []")
+      .replace("status: drafting", "status: published");
+    await writeFile(join(root, "apps/site/src/content/blog/published.md"), published);
+    await writeFile(join(root, "apps/site/src/content/blog/draft.md"), articleSource("draft"));
+
+    const diagnostics = await validateContentRepository(root);
+
+    expect(diagnostics).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "BROKEN_PUBLIC_ARTICLE_LINK",
+          source: "apps/site/src/content/blog/published.md",
+        }),
+      ]),
+    );
   });
 });

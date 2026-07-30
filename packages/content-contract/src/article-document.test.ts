@@ -64,4 +64,25 @@ describe("文章文档", () => {
   ])("拒绝%s", (_name, invalidSource) => {
     expect(() => parseArticleDocument(invalidSource)).toThrow(ContentContractError);
   });
+
+  it("正文诊断行号映射到完整 Markdown 文件", () => {
+    const invalidSource = source.replace("正文。", "##### 不支持");
+    const expectedLine = invalidSource.slice(0, invalidSource.indexOf("#####")).split("\n").length;
+
+    try {
+      parseArticleDocument(invalidSource, "apps/site/src/content/blog/example.md");
+      throw new Error("预期正文校验失败");
+    } catch (error) {
+      expect(error).toBeInstanceOf(ContentContractError);
+      expect((error as ContentContractError).diagnostics).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            code: "UNSUPPORTED_HEADING_DEPTH",
+            line: expectedLine,
+            source: "apps/site/src/content/blog/example.md",
+          }),
+        ]),
+      );
+    }
+  });
 });

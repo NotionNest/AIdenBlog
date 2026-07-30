@@ -1,11 +1,10 @@
 import { parseArticleDocument, serializeArticleDocument } from "./article-document";
 import { ContentContractError } from "./errors";
-
-const RFC3339_WITH_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/u;
+import { normalizeRfc3339DateTime } from "./metadata";
 
 const normalizeOperationTime = (operationTime: string): string => {
-  const timestamp = Date.parse(operationTime);
-  if (!RFC3339_WITH_OFFSET.test(operationTime) || Number.isNaN(timestamp)) {
+  const timestamp = normalizeRfc3339DateTime(operationTime);
+  if (!timestamp) {
     throw new ContentContractError(
       "INVALID_OPERATION_TIME",
       "发布操作时间必须是有效 RFC3339 时间",
@@ -18,7 +17,7 @@ const normalizeOperationTime = (operationTime: string): string => {
       ],
     );
   }
-  return new Date(timestamp).toISOString();
+  return timestamp;
 };
 
 export const publishArticleDocument = (source: string, operationTime: string): string => {
@@ -45,9 +44,9 @@ export const publishArticleDocument = (source: string, operationTime: string): s
     ...document,
     article: {
       ...document.article,
-      publishedAt: timestamp,
+      publishedAt: document.article.publishedAt ?? timestamp,
       status: "published",
-      updatedAt: timestamp,
+      ...(document.article.notionId ? { updatedAt: timestamp } : {}),
     },
   });
 };

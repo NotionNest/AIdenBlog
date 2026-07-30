@@ -5,13 +5,13 @@ import {
   compareUnicodeCodePoints,
   isSafeArticleImagePath,
   normalizeAliases,
+  normalizeRfc3339DateTime,
   normalizeTags,
   normalizeText,
   unicodeCodePointLength,
 } from "./metadata";
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const RFC3339_WITH_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 
 const normalizedString = (maximumCodePoints: number) =>
   z
@@ -30,9 +30,10 @@ const dateTimeSchema = z.preprocess(
   (value) => (value instanceof Date ? value.toISOString() : value),
   z
     .string()
-    .regex(RFC3339_WITH_OFFSET, "必须是带时区的 RFC3339 时间")
-    .refine((value) => !Number.isNaN(Date.parse(value)), "时间值无效")
-    .transform((value) => new Date(value).toISOString()),
+    .refine((value) => normalizeRfc3339DateTime(value) !== undefined, {
+      message: "必须是有效且带时区的 RFC3339 时间",
+    })
+    .transform((value) => normalizeRfc3339DateTime(value) as string),
 );
 
 const slugSchema = z.string().regex(SLUG_PATTERN, "必须是小写 ASCII kebab-case");
@@ -68,18 +69,43 @@ export const articleSchema = z
     slug: slugSchema.optional(),
     description: normalizedString(200).optional(),
     publishedAt: dateTimeSchema.optional(),
-    createdAt: dateTimeSchema,
-    updatedAt: dateTimeSchema,
+    createdAt: dateTimeSchema.optional(),
+    updatedAt: dateTimeSchema.optional(),
     tags: tagsSchema,
     status: z.enum(ARTICLE_STATUSES),
     language: z.enum(SUPPORTED_LANGUAGES).optional(),
     cover: z.string().optional(),
-    notionId: z.uuid().optional(),
+    notionId: z
+      .uuid()
+      .transform((value) => value.toLowerCase())
+      .optional(),
     syncMode: z.enum(SYNC_MODES),
     aliases: aliasesSchema,
   })
   .strict()
   .superRefine((article, context) => {
+    if (article.notionId) {
+      for (const field of ["createdAt", "updatedAt"] as const) {
+        if (!article[field]) {
+          context.addIssue({
+            code: "custom",
+            message: "已有 Notion ID 的文章必须包含同步回填的系统时间",
+            path: [field],
+          });
+        }
+      }
+    } else {
+      for (const field of ["createdAt", "updatedAt"] as const) {
+        if (article[field]) {
+          context.addIssue({
+            code: "custom",
+            message: "Notion 页面创建前不得手工提供系统身份时间",
+            path: [field],
+          });
+        }
+      }
+    }
+
     if (article.status !== "idea") {
       if (!article.slug) {
         context.addIssue({

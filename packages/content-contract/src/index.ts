@@ -26,6 +26,7 @@ export {
   compareUnicodeCodePoints,
   isSafeArticleImagePath,
   normalizeAliases,
+  normalizeRfc3339DateTime,
   normalizeTags,
   normalizeText,
   unicodeCodePointLength,
