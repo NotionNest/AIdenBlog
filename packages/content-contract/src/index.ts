@@ -21,6 +21,7 @@ export type { ArticleStatus, SupportedLanguage, SyncMode, SyncStatus } from "./c
 export { ContentContractError } from "./errors";
 export type { ContentDiagnostic } from "./errors";
 export { hashArticleDocument } from "./content-hash";
+export { publishArticleDocument } from "./publish";
 export {
   compareUnicodeCodePoints,
   isSafeArticleImagePath,

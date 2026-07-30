@@ -13,10 +13,11 @@
   "scripts": {
     "dev": "cross-env PRIMARY_SITE_URL=https://codespud.net pnpm --filter @aidenblog/site dev",
     "build": "cross-env PRIMARY_SITE_URL=https://codespud.net turbo run build --filter=@aidenblog/site",
-    "check": "cross-env PRIMARY_SITE_URL=https://codespud.net turbo run check && eslint . && prettier --check .",
+    "check": "cross-env PRIMARY_SITE_URL=https://codespud.net turbo run check && pnpm content:validate && eslint . && prettier --check .",
     "test": "vitest run",
     "test:e2e": "cross-env PRIMARY_SITE_URL=https://codespud.net playwright test",
-    "content:validate": "vitest run packages/content-contract",
+    "content:publish": "node --import tsx packages/content-contract/src/cli/publish.ts",
+    "content:validate": "node --import tsx packages/content-contract/src/cli/validate.ts",
     "format": "prettier --write ."
   },
   "devDependencies": {
@@ -30,6 +31,7 @@
     "prettier": "3.9.6",
     "prettier-plugin-astro": "0.14.1",
     "turbo": "2.10.7",
+    "tsx": "4.23.1",
     "typescript": "6.0.3",
     "typescript-eslint": "8.65.0",
     "vitest": "4.1.10"
