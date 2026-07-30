@@ -24,6 +24,8 @@ export {
   normalizeText,
   unicodeCodePointLength,
 } from "./metadata";
+export { fromNotionMarkdown, toNotionMarkdown } from "./notion-markdown";
+export type { MediaMapping, NotionMarkdownOptions } from "./notion-markdown";
 export { normalizeProjectMarkdown, validateProjectMarkdown } from "./markdown/normalize";
 export { parseProjectMarkdown } from "./markdown/validate";
 export type { MarkdownValidationOptions, ParsedProjectMarkdown } from "./markdown/types";
