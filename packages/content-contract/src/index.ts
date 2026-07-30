@@ -16,3 +16,11 @@ export {
 export type { ArticleStatus, SupportedLanguage, SyncMode, SyncStatus } from "./constants";
 export { ContentContractError } from "./errors";
 export type { ContentDiagnostic } from "./errors";
+export {
+  compareUnicodeCodePoints,
+  isSafeArticleImagePath,
+  normalizeAliases,
+  normalizeTags,
+  normalizeText,
+  unicodeCodePointLength,
+} from "./metadata";

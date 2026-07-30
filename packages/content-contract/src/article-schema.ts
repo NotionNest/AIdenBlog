@@ -1,31 +1,82 @@
 import { z } from "zod";
 
-const slugSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+import { ARTICLE_STATUSES, SUPPORTED_LANGUAGES, SYNC_MODES } from "./constants";
+import {
+  compareUnicodeCodePoints,
+  isSafeArticleImagePath,
+  normalizeAliases,
+  normalizeTags,
+  normalizeText,
+  unicodeCodePointLength,
+} from "./metadata";
+
+const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const RFC3339_WITH_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+
+const normalizedString = (maximumCodePoints: number) =>
+  z
+    .string()
+    .transform(normalizeText)
+    .pipe(
+      z.string().refine((value) => unicodeCodePointLength(value) <= maximumCodePoints, {
+        message: `最多允许 ${maximumCodePoints} 个 Unicode 字符`,
+      }),
+    );
+
+const requiredNormalizedString = (maximumCodePoints: number) =>
+  normalizedString(maximumCodePoints).pipe(z.string().min(1, "不得为空"));
+
 const dateTimeSchema = z.preprocess(
   (value) => (value instanceof Date ? value.toISOString() : value),
-  z.string().datetime({ offset: true }),
+  z
+    .string()
+    .regex(RFC3339_WITH_OFFSET, "必须是带时区的 RFC3339 时间")
+    .refine((value) => !Number.isNaN(Date.parse(value)), "时间值无效")
+    .transform((value) => new Date(value).toISOString()),
 );
-const uniqueStrings = (values: readonly string[]): boolean =>
-  new Set(values).size === values.length;
+
+const slugSchema = z.string().regex(SLUG_PATTERN, "必须是小写 ASCII kebab-case");
+
+const tagsSchema = z
+  .array(requiredNormalizedString(80))
+  .max(20, "最多允许 20 个标签")
+  .superRefine((values, context) => {
+    if (normalizeTags(values).length !== values.length) {
+      context.addIssue({
+        code: "custom",
+        message: "标签在 trim 和 NFC 规范化后不得重复",
+      });
+    }
+  })
+  .transform((values) => [...values].sort(compareUnicodeCodePoints));
+
+const aliasesSchema = z
+  .array(slugSchema)
+  .superRefine((values, context) => {
+    if (normalizeAliases(values).length !== values.length) {
+      context.addIssue({
+        code: "custom",
+        message: "Aliases 不得重复",
+      });
+    }
+  })
+  .transform((values) => [...values].sort(compareUnicodeCodePoints));
 
 export const articleSchema = z
   .object({
-    title: z.string().trim().min(1).max(120),
+    title: requiredNormalizedString(120),
     slug: slugSchema.optional(),
-    description: z.string().trim().max(200).optional(),
+    description: normalizedString(200).optional(),
     publishedAt: dateTimeSchema.optional(),
     createdAt: dateTimeSchema,
     updatedAt: dateTimeSchema,
-    tags: z
-      .array(z.string().trim().min(1))
-      .max(20)
-      .refine(uniqueStrings, "tags must not contain duplicates"),
-    status: z.enum(["idea", "drafting", "review", "published", "archived"]),
-    language: z.enum(["zh-CN", "en"]).optional(),
-    cover: z.string().startsWith("/images/posts/").optional(),
+    tags: tagsSchema,
+    status: z.enum(ARTICLE_STATUSES),
+    language: z.enum(SUPPORTED_LANGUAGES).optional(),
+    cover: z.string().optional(),
     notionId: z.uuid().optional(),
-    syncMode: z.enum(["notion", "git", "bidirectional"]),
-    aliases: z.array(slugSchema).refine(uniqueStrings, "aliases must not contain duplicates"),
+    syncMode: z.enum(SYNC_MODES),
+    aliases: aliasesSchema,
   })
   .strict()
   .superRefine((article, context) => {
@@ -33,7 +84,7 @@ export const articleSchema = z
       if (!article.slug) {
         context.addIssue({
           code: "custom",
-          message: "slug is required after idea state",
+          message: "idea 之后的状态必须提供 slug",
           path: ["slug"],
         });
       }
@@ -41,26 +92,24 @@ export const articleSchema = z
       if (!article.language) {
         context.addIssue({
           code: "custom",
-          message: "language is required after idea state",
+          message: "idea 之后的状态必须提供 language",
           path: ["language"],
         });
       }
     }
 
-    if (article.status === "review" || article.status === "published") {
-      if (!article.description) {
-        context.addIssue({
-          code: "custom",
-          message: "description is required for review and published articles",
-          path: ["description"],
-        });
-      }
+    if ((article.status === "review" || article.status === "published") && !article.description) {
+      context.addIssue({
+        code: "custom",
+        message: "review 和 published 状态必须提供非空 description",
+        path: ["description"],
+      });
     }
 
     if (article.status === "published" && !article.publishedAt) {
       context.addIssue({
         code: "custom",
-        message: "publishedAt is required for published articles",
+        message: "published 状态必须提供 publishedAt",
         path: ["publishedAt"],
       });
     }
@@ -68,21 +117,19 @@ export const articleSchema = z
     if (article.slug && article.aliases.includes(article.slug)) {
       context.addIssue({
         code: "custom",
-        message: "aliases must not include the current slug",
+        message: "Aliases 不得包含当前 slug",
         path: ["aliases"],
       });
     }
 
-    if (
-      article.cover &&
-      article.slug &&
-      !article.cover.startsWith(`/images/posts/${article.slug}/`)
-    ) {
-      context.addIssue({
-        code: "custom",
-        message: "cover must be stored under the article slug",
-        path: ["cover"],
-      });
+    if (article.cover) {
+      if (!article.slug || !isSafeArticleImagePath(article.cover, article.slug)) {
+        context.addIssue({
+          code: "custom",
+          message: "cover 必须是当前 slug 目录中的安全本地图片路径",
+          path: ["cover"],
+        });
+      }
     }
   });
 
